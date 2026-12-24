@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gotham monitör standı</title>
+<meta name="claude:search" content="Interactive 3D mock-up of a low monitor riser whose brick-style Gotham buildings rise freely above the deck and hide four push-to-open drawers, with a curved 49 inch Samsung Odyssey G9 G91F standing on top at true scale. Drag to orbit, click a front to open its drawer, change width and height, and switch lights on.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Big+Shoulders+Display:wght@800&display=swap">
+<style>
+:root{color-scheme:light;--bg:#a9c6de;--ink:#14171c;--red:#b3141b;--pane:#f4f7fa}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 330px;overflow:hidden}
+#stage{position:relative;height:100%;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+h1{font:800 clamp(30px,3.6vw,46px)/1 "Big Shoulders Display",Impact,sans-serif;margin:0}
+#head{position:absolute;left:24px;top:20px;pointer-events:none}
+#head p{margin:6px 0 0;font-weight:500}
+#views{position:absolute;left:24px;right:24px;bottom:18px;display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 16px Barlow,system-ui,sans-serif;min-height:44px;padding:0 16px;border:0;border-radius:4px;background:var(--pane);color:var(--ink);cursor:pointer}
+button:hover{background:#fff}button[aria-pressed=true]{background:var(--red);color:#fff}
+:focus-visible{outline:3px solid #14171c;outline-offset:2px}
+aside{background:var(--pane);height:100%;overflow:auto;padding:22px 22px 28px}
+label[hidden]{display:none!important}label{display:grid;grid-template-columns:1fr auto;margin-top:14px;font-weight:600}
+label output{font-variant-numeric:tabular-nums}
+input{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--red)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.row button{background:#dbe5ee;padding:0 8px}.row button[aria-pressed=true]{background:var(--red)}
+#fit{margin:18px 0 0;padding:12px 14px;border-radius:4px;background:#d5e3ee;font-weight:500}#fit.bad{background:var(--red);color:#fff}
+dl{display:grid;grid-template-columns:1fr auto;gap:7px 10px;margin:18px 0 0;font-size:15px}dt{color:#48525d}dd{margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+small{display:block;margin-top:16px;font-size:13px;color:#48525d}
+#ref{position:absolute;right:20px;top:20px;width:min(44%,430px);border-radius:4px}#ref[hidden]{display:none}
+@media(max-width:820px){html,body{height:auto}body{display:block;overflow:auto}#stage{height:62vh;min-height:400px}aside{height:auto}#head{left:16px;top:14px}#views{left:16px;right:16px;bottom:12px}#views button{padding:0 12px}}
+</style></head><body>
+<main id="stage"><canvas id="c" aria-label="Stand ve monitörün 3B görünümü"></canvas>
+<div id="head"><h1>Gotham monitör standı</h1><p>Samsung Odyssey G9 G91F (LS49FG916), gerçek ölçek</p></div>
+<img id="ref" alt="Referans fotoğraf" src="@@PHOTO@@" hidden><div id="views"></div></main>
+<aside>
+<div class="row"><button id="mon" aria-pressed="true">Monitör</button><button id="lit" aria-pressed="false">Işıklar</button><button id="cek" aria-pressed="false">Çekmeceleri aç</button><button id="pho" aria-pressed="false">Referans foto</button></div>
+<label for="dk">Tabla yüksekliği<output id="dko"></output><input id="dk" type="range" min="60" max="80" step="5" value="80"></label>
+<label for="sk">En yüksek kule<output id="sko"></output><input id="sk" type="range" min="110" max="190" step="5" value="150"></label>
+<label for="wd">Stand genişliği<output id="wdo"></output><input id="wd" type="range" min="560" max="1000" step="20" value="600"></label>
+<label for="mh">Monitör ayağı<output id="mho"></output><input id="mh" type="range" min="0" max="120" step="5" value="0"></label>
+<p id="fit" role="status"></p>
+<dl id="spec"></dl>
+<small>Bir çekmeceyi açmak için ön yüzde ona tıkla. Ayak tabanı Samsung’un ölçülü görselinden hesaplandı, yaklaşık değerdir.</small>
+</aside>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),T=THREE,DEPTH=290,PANEL=10,RELIEF=30,ZS=.6,N=4;
+const cv=$('c'),R=new T.WebGLRenderer({canvas:cv,antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+const S=new T.Scene(),cam=new T.PerspectiveCamera(30,1,50,9000);
+const hemi=new T.HemisphereLight(0xffffff,0x9a8f88,1.7),sun=new T.DirectionalLight(0xfff4e4,2.6),rim=new T.DirectionalLight(0xcfe2ff,.7);
+sun.position.set(-700,1300,1300);rim.position.set(700,500,-1200);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.0004;sun.shadow.normalBias=1;
+Object.assign(sun.shadow.camera,{left:-900,right:900,top:900,bottom:-700,near:200,far:3600});S.add(hemi,sun,rim);
+// masa
+const deskM=new T.MeshStandardMaterial({color:0xb98a5e,roughness:.7}),desk=new T.Mesh(new T.BoxGeometry(1600,30,800),deskM);desk.position.set(0,-15,-90);desk.receiveShadow=true;S.add(desk);
+
+const mats={},mat=c=>mats[c]||(mats[c]=new T.MeshStandardMaterial(c==='win'?{color:0xf2cf4a,emissive:0xffc02e,emissiveIntensity:.25,roughness:.5}:c==='blu'?{color:0x7fb0dc,emissive:0x4d9be8,emissiveIntensity:.05,roughness:.3}:c==='beam'?{color:0xf0a30c,emissive:0xff9d00,emissiveIntensity:.08,roughness:.5}:{color:c,roughness:.48,metalness:.02}));
+const BR='#5f3220',RD='#9a4527',OR='#c0581f',BK='#17181b',GR='#85898c',LG='#c3c8cc',TN='#c9a676',NV='#1c3a70',GN='#1f6b34',SL='#9dafc4';
+let geo={},H=150*311/299,W=600,ox=0,k=.74,f=.64;
+function add(c,g){g.scale(1,1,ZS);raw(c,g)}
+function raw(c,g){(geo[c]=geo[c]||[]).push(g.index?g.toNonIndexed():g)}
+const X=x=>ox+x*k,Y=y=>(311-y)*H/311;
+const BACK=-(PANEL-.4)/ZS;
+// fotoğraf koordinatlarıyla yerleştirme: x sağa, y aşağı (743×311)
+function B(x0,x1,y0,y1,z,c,z0=BACK){const w=X(x1)-X(x0),h=Y(y0)-Y(y1),g=new T.BoxGeometry(w,h,z-z0);g.translate((X(x0)+X(x1))/2,(Y(y0)+Y(y1))/2,(z+z0)/2);add(c,g)}
+function P(p,z,c,z0=BACK){const s=new T.Shape(p.map(a=>new T.Vector2(X(a[0]),Y(a[1])))),g=new T.ExtrudeGeometry(s,{depth:z-z0,bevelEnabled:false});g.translate(0,0,z0);add(c,g)}
+function C(x,y,r,z,c,z0=BACK,n=40){const g=new T.CylinderGeometry(r*f,r*f,z-z0,n);g.rotateX(Math.PI/2);g.translate(X(x),Y(y),(z+z0)/2);add(c,g)}
+function cone(x,yb,yt,r,z,c,n=10,rt=.6){const h=Y(yt)-Y(yb),g=new T.CylinderGeometry(rt*f,r*f,h,n);g.translate(X(x),Y(yb)+h/2,z);add(c,g)}
+function shape(x,y,q,pts,z0,z,c,rot=0){q*=f;const s=new T.Shape(pts.map(a=>new T.Vector2(a[0]*q,a[1]*q))),g=new T.ExtrudeGeometry(s,{depth:z-z0,bevelEnabled:false,curveSegments:20});g.rotateZ(rot);g.translate(X(x),Y(y),z0);add(c,g)}
+function arch(x,y,r,z,c,z0=BACK,a=Math.PI){const s=new T.Shape();s.absarc(0,0,r*f,0,a);const g=new T.ExtrudeGeometry(s,{depth:z-z0,bevelEnabled:false,curveSegments:24});g.scale(1,.86,1);g.translate(X(x),Y(y),z0);add(c,g)}
+function wins(xs,ys,z,c='win',w=3,h=5){for(const x of xs)for(const y of ys)B(x-w/2,x+w/2,y-h/2,y+h/2,z+1.2,c,z-1)}
+function bars(x0,x1,y0,y1,z,n,cs){const w=(x1-x0)/n;for(let i=0;i<n;i++)B(x0+i*w,x0+(i+1)*w,y0,y1,z+(i%2?1.6:.6),cs[i%cs.length],z-1)}
+function rng(a,b,s){const r=[];for(let i=a;i<=b;i+=s)r.push(i);return r}
+let signs=[];
+let BEAMS=[];
+function inBeam(mx,my){const x=(mx-ox)/k,y=311-my*311/H;return BEAMS.some(p=>{let q=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const [a,b]=p[i],[c,d]=p[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)q=!q}return q})}
+function sign(t,x0,x1,y0,y1,z,fg,bg){const w=X(x1)-X(x0),h=Y(y0)-Y(y1),kv=document.createElement('canvas');kv.width=512;kv.height=Math.max(32,Math.round(512*h/w));const q=kv.getContext('2d');if(bg){q.fillStyle=bg;q.fillRect(0,0,kv.width,kv.height)}q.fillStyle=fg;q.textAlign='center';q.textBaseline='middle';let fs=kv.height*.74;q.font=`800 ${fs}px "Big Shoulders Display",Impact,sans-serif`;const m=q.measureText(t).width;if(m>470){fs*=470/m;q.font=`800 ${fs}px "Big Shoulders Display",Impact,sans-serif`}q.fillText(t,256,kv.height/2+fs*.04);
+ const tx=new T.CanvasTexture(kv);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=8;const me=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:tx,transparent:!bg,roughness:.6}));me.position.set((X(x0)+X(x1))/2,(Y(y0)+Y(y1))/2,z*ZS+.5);signs.push(me)}
+function blimp(x,y,big,flip=1){const L=(big?25:11)*f,r=(big?9.5:4.2)*f,z=big?18:12,g=new T.CapsuleGeometry(r,L*2-r*2,8,20);g.rotateZ(Math.PI/2);g.translate(X(x),Y(y),z);add(SL,g);
+ const fn=new T.BoxGeometry(r*1.3,r*1.5,2);fn.translate(X(x)+flip*L*.85,Y(y)+r*1.1,z);add(SL,fn);const s=new T.CylinderGeometry(2,2,z,10);s.rotateX(Math.PI/2);s.translate(X(x),Y(y),z/2);add(BK,s);
+ if(big){const kb=new T.BoxGeometry(r*2.4,r*.6,6);kb.translate(X(x)-flip*4,Y(y)-r*1.25,z);add(GR,kb);const px=20*f/k;sign('POLICE ★',x-px*.95,x+px*.95,y-6,y+6,z+r+.6,'#15171b')}}
+const BAT=[[0,.34],[.09,.52],[.14,.34],[.26,.36],[.38,.62],[.94,.5],[.84,.1],[.72,-.2],[.6,-.08],[.46,-.06],[.36,-.3],[.22,-.2],[.1,-.34],[0,-.7]];
+const bat=BAT.concat(BAT.slice(1,-1).reverse().map(a=>[-a[0],a[1]]));
+
+const dark=(x0,x1,y,z)=>{B(x0,x1,y,303,z,BK);wins([x0+(x1-x0)*.3,x0+(x1-x0)*.7],rng(y+12,y+95,12),z,'win',2.4,4)};
+const G={
+ tenement(){B(17,33,158,240,16,RD);B(39,54,157,240,14,RD);B(31,62,190,240,22,RD);P([[31,191],[37,178],[56,178],[62,191]],22,BK);B(16,34,155,159,18,BK);B(38,55,154,158,16,BK);B(13,28,205,240,20,RD);B(12,29,201,206,22,BK);wins([21,29],[165,180,195],16,LG,3,5);wins([37,46,55],[203,218],22,LG,3,5);wins([18,25],[218,232],20,LG,3,5);},
+ factory(){B(114,144,175,240,24,OR);B(113,145,172,176,26,GR);B(83,129,197,240,26,OR);B(76,127,208,245,30,RD);B(83,114,216,223,32,'win',28);for(const [x,y] of [[103,176],[118,168],[156,193]]){cone(x,y+22,y,3,24,LG,12,3);const g=new T.CapsuleGeometry(3*f,13*f,6,12);g.rotateZ(1.25);g.translate(X(x)-8*f,Y(y)+1,24);add(LG,g)}},
+ clock(){B(182,199,176,240,31,RD);B(168,184,208,240,28,OR);C(190.5,184,10,34,LG,28);C(190.5,184,7.5,35,GR,30);{const g=new T.SphereGeometry(9*f,20,12);g.translate(X(190.5),Y(175),20);add(RD,g)}},
+ towerA(){B(138,186,77,303,20,BR);P([[148,77],[154,61],[170,61],[177,77]],16,'#75463a');cone(162,62,38,4,9,LG);arch(162,100,26,23,GR,18);arch(162,100,17,25,'blu',20);B(139,185,100,107,23,RD,18);bars(146,178,112,232,21,8,['blu',GR,BK,GR]);},
+ diamond(){B(230,262,100,303,16,BR);B(235,257,92,102,13,BR);P([[239,154],[239,112],[246,100],[254,112],[254,154]],19,GR,10);bars(240,253,124,152,19,5,[GR,'win']);
+ B(216,260,154,303,25,OR);B(228,248,160,300,27,NV,20);for(const y of [172,213,250])P([[232,y],[238,y-9],[244,y],[238,y+10]],29.5,SL,26);wins([223,254],rng(165,250,15),25,'blu',3,6);},
+ tower3(){B(316,340,176,303,8,BK);B(270,315,120,303,18,BR);B(267,317,163,303,21,BR);P([[277,120],[281,113],[305,113],[310,120]],15,GR);B(284,300,109,122,17,LG);cone(292,110,91,5,9,LG);
+ P([[288,131],[292,124],[297,131],[292,141]],21,SL,17);P([[274,130],[284,131],[286,140],[278,140]],21,SL,17);P([[298,140],[300,131],[310,130],[306,140]],21,SL,17);wins([287,297],[150,165,180],21,'win',4,6);wins([275,284],[204,219],21,'win',4,6);
+ B(291,338,198,256,30,OR);P([[289,199],[314,186],[338,199]],32,RD);B(301,324,200,212,32,OR,28);B(309,317,192,216,33,OR,28);bars(295,335,212,226,30,14,[RD,BK]);bars(295,335,232,247,30,14,[RD,BK]);B(306,322,210,247,32,LG,28);B(289,340,225,231,33,RD,28);
+ cone(275,246,221,8,32,LG,14,.5);cone(275,248,227,7,32,GR,14,7);cone(270,256,244,1.5,32,LG);cone(280,256,244,1.5,32,LG);},
+ central(){B(343,396,192,303,26,BR);B(347,392,138,194,24,BR);B(351,389,84,140,22,BR);B(355,386,58,86,19,BR);P([[354,61],[370,48],[386,61]],21,GR);P([[362,76],[362,60],[370,53],[378,60],[378,76]],23,RD,18);P([[364,50],[369,31],[371,31],[376,50]],14,LG,7);cone(370,32,12,2,10,LG);
+ bars(359,380,92,137,22,8,['win',GR]);bars(356,383,146,191,24,9,['win',GR]);bars(352,386,200,216,26,10,['win',GR]);
+ for(const [y,a,b] of [[80,355,384],[134,352,387],[188,349,390]])for(const x of [a,b])B(x-3.5,x+3.5,y-4,y+4,28,SL,18);},
+ gothic(){B(407,458,165,303,24,RD);for(const x of [412,423,439,451]){B(x-3.5,x+3.5,144,168,27,OR);cone(x,145,130,3.6,22,LG,8)}arch(432,184,17,26,BK,20);B(418,447,184,189,27,GR,20);B(419,446,189,241,26,BK,20);bars(420,445,192,239,26,7,[GR,'#2d3b47']);},
+ archT(){B(464,509,122,303,18,BR);arch(486,122,27,20,GR);arch(486,122,20,21,'blu',15);B(464,509,121,130,21,BR,14);B(468,505,96,108,14,BR);arch(486,99,20,16,GR);arch(486,84,13,14,GR);B(482,490,66,128,23,LG,10);cone(486,68,44,4,17,LG);bars(466,507,130,200,18,11,['blu',GR,BK]);
+ B(471,525,182,303,28,RD);B(478,519,164,184,27,OR);arch(498,166,22,27,OR);sign('ACE',488,509,167,178,27,'#22262b','#a9adb1');for(const x of [475,494,512])B(x-1,x+9,193,262,30,'blu',26);C(484,240,8,33,'#cfe6c8',28);C(498,248,8,33,'#cfe6c8',28);C(514,254,8,33,'#cfe6c8',28);},
+ galaxy(){B(551,600,88,303,20,BR);B(552,600,87,92,23,GR);B(563,594,74,88,18,BR);B(570,582,60,76,15,RD);B(560,592,92,122,23,GR,18);sign('GALAXY',562,590,94,106,23,'#1b1d20','#b5babf');sign('BROADCASTING',562,590,108,118,23,'#1b1d20');bars(558,594,122,250,20,9,[GR,'blu',BK,SL]);dark(602,624,122,10);P([[602,122],[602,108],[609,100],[617,106],[617,122]],9,BK);},
+ pink(){B(536,571,200,303,29,OR);wins([541,565],[212,227,242],29,'win',3.5,7);B(538,567,184,200,28,BK);sign('CLUB',540,565,186,199,28,'#ff7fc4');},
+ green(){B(578,630,186,303,29,RD);B(588,622,170,188,27,OR);B(596,612,160,172,25,OR);B(600,608,148,162,22,OR);B(591,619,193,245,31,LG,26);for(const x of [593,601.5,610])for(const y of [195,211,228])B(x,x+7.3,y,y+15,32,x>600&&x<605?'#8fc31f':'win',30);wins([584,625],rng(200,240,8),29,'win',3,4);},
+ darkL(){dark(110,135,118,10);B(116,130,102,120,8,BK);cone(123,103,92,6,5,BK);},
+ darkM(){dark(400,431,104,11);B(405,426,92,106,9,BK);B(408,424,76,94,8,BK);cone(416,77,64,2,4,BK);},
+ darkR(){dark(524,549,102,11);P([[531,102],[535,82],[545,82],[549,102]],9,BK);cone(540,84,72,2,5,BK);},
+ pool(){P([[2,266],[8,241],[40,238],[74,242],[76,266]],38,GN);P([[14,250],[42,242],[56,256],[42,253]],40,LG,37);B(2,77,266,303,44,TN);B(18,73,264,281,47,'#36b8ab',40);B(23,70,287,303,46,'#2a9a92',40);B(6,17,288,303,46,OR,40);},
+ jokers(){B(80,122,244,303,42,LG);P([[77,254],[84,240],[104,236],[122,241],[126,254],[118,250],[84,250]],48,GN);B(85,97,256,264,45,'win',40);B(105,117,256,264,45,'win',40);B(97,105,254,272,47,GR,40);P([[78,284],[86,274],[116,274],[124,284],[118,289],[84,289]],48,NV);sign('JOKERS',83,119,275,285,48,'#ffd23b');B(95,109,290,303,46,OR,40);bars(77,172,288,303,40,40,[LG,BK]);
+ {const wx=X(137),wy=Y(259),r=34*f,t=new T.TorusGeometry(r-4*f,4*f,10,48);t.translate(wx,wy,46);add('#24549b',t);for(let i=0;i<6;i++){const g=new T.BoxGeometry(r*2-8*f,1.6,1.6);g.rotateZ(i*Math.PI/6);g.translate(wx,wy,45);add(LG,g)}C(137,259,7,49,NV,40)}},
+ tent(){bars(172,204,236,272,36,9,['win',TN]);for(let i=0;i<5;i++)C(176+i*6.2,236,4,39,LG,34);B(204,224,225,274,34,GR);C(213,220,8,36,LG,30);B(171,226,272,287,45,NV);sign('LANDMARK',174,223,274,284,45,'#ff5a4d','#aeb4ba');B(173,224,287,303,40,'#5c5347');wins([198,206],[295],40,'win',4,11);},
+ museum(){B(253,344,264,303,40,TN);B(251,345,263,272,45,GR);arch(298,264,18,43,LG,30);C(298,257,4,45,GR,40);sign('MUSEUM',283,312,264,271,45,'#17191c');for(const x of [278,286,307,315])cone(x,300,272,2.6,46,LG,12,2.6);B(291,304,276,303,42,BR,38);bars(259,274,274,297,40,5,['win',TN]);bars(320,337,274,297,40,5,['win',TN]);B(253,274,297,303,46,GN,38);B(320,344,297,303,46,GN,38);},
+ police(){B(353,369,217,303,44,TN);B(401,415,217,303,44,TN);B(366,403,212,303,40,GR);B(375,394,208,240,44,TN);P([[369,241],[400,241],[389,272],[380,272]],46,LG,38);C(385,272,10,46,GR,40);B(368,402,271,280,48,TN);sign('POLICE',369,401,271,280,48,'#17191c');B(377,393,281,303,44,BR,38);wins([359,365,405,411],rng(228,295,14),44,'win',3.6,6);cone(400,217,197,4,30,LG);
+ {const g=new T.BoxGeometry(6,6,5);g.rotateZ(.5);g.translate(X(361),Y(207),34);add(BK,g);cone(362,217,208,2,34,GR)}},
+ soon(){B(424,488,252,303,40,TN);B(423,489,250,255,43,GR);bars(430,440,257,288,40,4,['win',TN]);bars(472,482,257,288,40,4,['win',TN]);C(456,246,9,42,LG,30);B(452,460,226,274,46,'#24549b',38);sign('COMING SOON',441,471,276,288,43,'#22262b','#d5d9dc');B(449,464,289,303,43,RD,38);},
+ court(){B(526,583,250,266,36,TN);B(519,590,264,278,45,TN);B(518,591,262,266,47,GR);sign('GOTHAM CITY COURT',529,580,267,277,45,'#2a241b');B(522,587,278,303,36,BR);for(const x of [523,538,554,570,586])cone(x,303,278,3,43,LG,12,2.7);B(549,558,232,250,33,LG);cone(553.5,233,216,3,30,LG);},
+ shop(){B(592,633,255,303,38,GR);wins([597,629],[276,291],38,'win',3.5,7);B(611,617,250,276,42,NV,34);C(614,277,8,42,NV,34);B(607,621,288,303,41,OR,34);},
+ shop2(){B(645,681,262,303,40,TN);C(663,264,10,43,TN,30);C(663,281,6,43,LG,38);wins([649,676],[276,291],40,'win',3.5,7);B(656,670,290,303,43,OR,38);},
+ manor(){P([[656,303],[658,232],[742,230],[742,303]],32,GN);P([[664,254],[704,246],[728,234],[734,236],[708,250],[668,258]],34,LG,30);B(658,722,208,229,28,RD);B(676,704,190,229,31,BR);P([[672,193],[680,182],[700,182],[708,193]],33,BK);P([[657,209],[664,193],[680,196],[680,209]],30,BK);P([[700,209],[700,196],[714,193],[722,209]],30,BK);B(728,734,190,229,26,RD);wins([666,714],[218],28,'win',10,11);wins([690],[215],31,'win',6,12);},
+ diner(){B(686,742,280,303,42,TN);{const s=new T.Shape();s.absarc(0,0,33*f,0,Math.PI);const g=new T.ExtrudeGeometry(s,{depth:14,bevelEnabled:false,curveSegments:24});g.scale(1,.72,1);g.translate(X(713.5),Y(281),28);add(NV,g)}sign('DINER',702,725,282,289,42,'#c71d22','#e6e9eb');wins([697,730],[295],42,'win',16,5);B(709,718,290,303,45,OR,38);},
+};
+// her çekmece kendi içinde kapalı bir sahne: hiçbir bina ek yerini kesmez. [grup, kaynak x, hedef x (0-290)]
+const LAY=[
+ {put:[['tenement',12,6],['darkL',110,128],['factory',76,58],['towerA',138,152],['darkR',524,200],['clock',168,216],['pink',536,251],['pool',2,2],['jokers',77,79],['tent',171,178],['shop',592,242]]},
+ {put:[['diamond',216,5],['tower3',267,56],['darkM',400,190],['central',343,233],['museum',251,4],['shop2',645,104],['diner',686,145],['darkL',110,206],['police',352,221]]},
+ {put:[['darkM',400,3],['gothic',407,24],['archT',464,78],['darkR',524,139],['galaxy',551,165],['green',578,235],['soon',423,3],['court',518,74],['shop',592,152],['tent',171,196],['shop2',645,252]]},
+ {put:[['darkR',524,3],['towerA',138,28],['darkM',400,76],['factory',76,98],['clock',168,168],['manor',656,202],['soon',423,4],['tent',171,74],['shop',592,133],['shop2',645,178],['diner',686,230]]}];
+function city(d){
+ ox=-W/N/2;
+ for(const [n,src,dst] of d.put){ox=-W/N/2+(dst-src)*k;G[n]()}
+ ox=-W/N/2;
+ if(d===LAY[1]){const y=311-311*.68*deck/H;C(158,y,28,9,'win',0,64);shape(158,y,27,bat,9,12,BK)}
+}
+let deck=80,facade=new T.Group(),body=new T.Group(),monitor=new T.Group(),lift=new T.Group();
+S.add(facade,body,monitor);
+const blk=new T.MeshStandardMaterial({color:0x2a2c31,roughness:.95}),ply=new T.MeshStandardMaterial({color:0xd9b98a,roughness:.8});
+const op=[0,0,0,0],opT=[0,0,0,0],TRAVEL=215;let D=[];
+function clear(g){g.traverse(o=>o.geometry?.dispose());g.clear()}
+function mk(g,m,x=0,y=0,z=0){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;return o}
+const box=(w,h,d,m,x,y,z)=>mk(new T.BoxGeometry(w,h,d),m,x,y,z);
+function build(){
+ clear(facade);clear(body);D=[];deck=Math.min(80,+$('dk').value);const w=W/N;k=w/290;f=k*.86;
+ for(let d=0;d<N;d++){
+  const g=new T.Group();g.position.x=(d-(N-1)/2)*w;g.userData.d=d;facade.add(g);D.push(g);geo={};signs=[];BEAMS=[];
+  const pw=w-.8,yb=3; // 0,8 mm ek aralığı, masadan 3 mm yukarıda
+  {const p=new T.BoxGeometry(pw,deck-yb,PANEL);p.translate(0,(deck+yb)/2,-PANEL/2);raw('#a3151b',p)}
+  {const p=new T.BoxGeometry(pw,3,3);p.translate(0,deck-1.5,1.5);raw(BK,p);const q=new T.BoxGeometry(pw,4,RELIEF+3);q.translate(0,yb+2,(RELIEF+3)/2);raw(BK,q)}
+  if(d===0||d===N-1){const p=new T.BoxGeometry(3,deck-yb,8);p.translate((d?1:-1)*(pw/2-1.5),(deck+yb)/2,4);raw(BK,p)}
+  city(LAY[d]);
+  for(const c in geo){const n=geo[c].reduce((a,q)=>a+q.attributes.position.count,0),p=new Float32Array(n*3),q=new Float32Array(n*3);let o=0;for(const e of geo[c]){p.set(e.attributes.position.array,o);q.set(e.attributes.normal.array,o);o+=e.attributes.position.array.length;e.dispose()}const b=new T.BufferGeometry();b.setAttribute('position',new T.BufferAttribute(p,3));b.setAttribute('normal',new T.BufferAttribute(q,3));g.add(mk(b,mat(c)))}
+  signs.forEach(e=>g.add(e));
+  const nx=32,pit=w/nx,ny=Math.floor((deck-13)/pit),sg=new T.CylinderGeometry(pit*.3,pit*.3,2.4,8);sg.rotateX(Math.PI/2);
+  const st=new T.InstancedMesh(sg,studM,nx*ny),m4=new T.Matrix4();let i=0;
+  for(let a=0;a<nx;a++)for(let b=0;b<ny;b++){const x=(a-(nx-1)/2)*pit,y=10+b*pit,X0=x+g.position.x,v=Math.sin(X0*.016+Math.sin(y*.05)*1.5+y*.09);m4.setPosition(x,y,1.2);st.setMatrixAt(i,m4);st.setColorAt(i++,inBeam(x,y)?cY:v>.35?cB:v<-.55?cC:cA)}
+  st.castShadow=st.receiveShadow=true;g.add(st);
+  // çekmece kutusu
+  const bw=w-21,bh=deck-15-14,bd=250,y0=8,z0=-PANEL,t=3,cx=d===0?3:d===N-1?-3:0;
+  g.add(box(bw,t,bd,ply,cx,y0+t/2,z0-bd/2),box(t,bh,bd,ply,cx-bw/2+t/2,y0+bh/2,z0-bd/2),box(t,bh,bd,ply,cx+bw/2-t/2,y0+bh/2,z0-bd/2),box(bw,bh,t,ply,cx,y0+bh/2,z0-bd+t/2),box(bw,bh,t,ply,cx,y0+bh/2,z0-t/2));
+ }
+ // gövde: tabla, yanlar, üç ara dikme, sırt
+ const z=-PANEL-1-DEPTH/2;
+ body.add(box(W,15,DEPTH,blk,0,deck-7.5,z),box(W-24,deck-15,6,blk,0,(deck-15)/2,z-DEPTH/2+3));
+ for(const s of [-1,1])body.add(box(12,deck-15,DEPTH,blk,s*(W/2-6),(deck-15)/2,z));
+ for(let i=1;i<N;i++)body.add(box(12,deck-15,DEPTH-6,blk,(i-N/2)*w,(deck-15)/2,z+3));
+ place();
+}
+const studM=new T.MeshStandardMaterial({color:0xffffff,roughness:.4}),cA=new T.Color('#b3171c'),cB=new T.Color('#d92522'),cC=new T.Color('#8d1118'),cY=new T.Color('#f0a30c');
+// monitör: 1147.6 × 363.5 mm, 1000R
+const MW=1147.6,MH=363.5,sag=x=>1000-Math.sqrt(1e6-x*x);
+function slab(hw,y0,y1,off,th,m,n=72){const p=[],ix=[];for(let i=0;i<=n;i++){const x=-hw+2*hw*i/n,z=sag(x)+off,k=th(x/hw);p.push(x,y0,z,x,y1,z,x,y1,z-k,x,y0,z-k)}for(let i=0;i<n;i++)for(let j=0;j<4;j++){const a=i*4+j,b=i*4+(j+1)%4,c=a+4,d=b+4;ix.push(a,c,b,b,c,d)}ix.push(0,1,2,0,2,3);const e=n*4;ix.push(e,e+2,e+1,e,e+3,e+2);let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);g=g.toNonIndexed();g.computeVertexNormals();return mk(g,m)}
+const wht=new T.MeshStandardMaterial({color:0x26282d,roughness:.55,side:T.DoubleSide}),bez=new T.MeshStandardMaterial({color:0x0c0d0f,roughness:.35,side:T.DoubleSide}),scrT=document.createElement('canvas');
+{scrT.width=2048;scrT.height=576;const q=scrT.getContext('2d'),g=q.createLinearGradient(0,0,0,576);g.addColorStop(0,'#0d1b33');g.addColorStop(.6,'#5b2036');g.addColorStop(1,'#d2482c');q.fillStyle=g;q.fillRect(0,0,2048,576);q.fillStyle='#f3e2bd';q.beginPath();q.arc(1450,230,95,0,7);q.fill();for(let l=0;l<3;l++){q.fillStyle=['#5a2338','#35172b','#160d18'][l];for(let x=0,i=l*7;x<2048;i++){const w=36+(i*37%50),h=90+(i*83%170)-l*35+20;q.fillRect(x,576-h,w,h);x+=w}}q.fillStyle='#fff';q.font='800 120px "Big Shoulders Display",Impact,sans-serif';q.fillText('21:45',150,220)}
+const sT=new T.CanvasTexture(scrT);sT.colorSpace=T.SRGBColorSpace;
+{ // G91F: ayak önü z=-19, ekran uçları ayağın 164 mm önünde (Samsung yan görünümünden)
+ const ZF=-19,zc=ZF+164-sag(MW/2);
+ lift.add(slab(MW/2,0,MH,zc,()=>20,bez),slab(MW/2-4,3,MH-3,zc-20,u=>4+34*(1-u*u),wht));
+ const n=72,p=[],uv=[],ix=[],hw=MW/2-9;for(let i=0;i<=n;i++){const x=-hw+2*hw*i/n;for(const [y,v] of [[13,0],[MH-9,1]]){p.push(x,y,sag(x)+zc+1);uv.push(i/n,v)}}for(let i=0;i<n;i++){const a=i*2;ix.push(a,a+2,a+1,a+1,a+2,a+3)}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);lift.add(new T.Mesh(g,new T.MeshBasicMaterial({map:sT})));
+ const hub=new T.CylinderGeometry(78,130,58,56);hub.rotateX(-Math.PI/2);lift.add(mk(hub,wht,0,MH/2,zc-85));
+ const lip=mk(new T.TorusGeometry(130,3,10,64),bez,0,MH/2,zc-57);lift.add(lip,box(66,74,86,bez,0,MH/2,zc-150));
+ monitor.add(lift);
+ // taban plakası: ~360 × 257 mm, ön kenar 300, arkada kolon
+ const s=new T.Shape([[-150,0],[150,0],[180,140],[40,257],[-40,257],[-180,140]].map(a=>new T.Vector2(...a))),pg=new T.ExtrudeGeometry(s,{depth:6,bevelEnabled:true,bevelSize:2,bevelThickness:1,bevelSegments:2});pg.rotateX(-Math.PI/2);pg.translate(0,1,ZF);monitor.add(mk(pg,wht));
+ // kolon: hafif öne yatık, üstü eğik kesim
+ const cs=new T.Shape([[-257,6],[-205,6],[-196,372],[-244,410]].map(a=>new T.Vector2(...a))),cg=new T.ExtrudeGeometry(cs,{depth:62,bevelEnabled:true,bevelSize:5,bevelThickness:6,bevelSegments:4});cg.translate(0,0,-31);cg.rotateY(-Math.PI/2);monitor.add(mk(cg,wht,0,0,ZF));
+ const clip=new T.TorusGeometry(24,3.5,8,28,Math.PI);clip.rotateX(-Math.PI/2);monitor.add(mk(clip,wht,0,70,ZF-252));
+}
+const on={mon:true,lit:false,cek:false,pho:false};
+let dirty=1;
+function place(){D.forEach((g,i)=>g.position.z=op[i]*TRAVEL);monitor.position.y=deck;lift.position.y=85+ +$('mh').value;monitor.visible=on.mon;$('ref').hidden=!on.pho;dirty=1}
+function info(){
+ const m=+$('mh').value,dk=+$('dk').value,b=dk+85+m,top=Math.round(H*299/311);$('dko').textContent=dk+' mm';$('sko').textContent=top+' mm';$('wdo').textContent=W+' mm';$('mho').textContent='+'+m+' mm';
+ const gap=b-top;$('fit').className=gap<0?'bad':'';$('fit').textContent=gap<0?`Kuleler, ekranın alt kenarını ${-gap} mm aşıyor: ekranın altını kapatır ve çekmeceler ekrana çarpabilir.`:`Uyuyor: ekranın altı en yüksek kulenin ${gap} mm üstünde. Kuleler ekranı kapatmıyor, çekmeceler ekranın altından açılıyor.`;
+ $('spec').innerHTML=[['Stand (G × D × Y)',`${W} × ${DEPTH+1+PANEL+RELIEF+3} × ${dk} mm`],['Çekmece içi, 4 adet',`${Math.round(W/N-27)} × 244 × ${dk-32} mm`],['Monitör tabanı','yaklaşık 360 × 257 mm'],['Kulelerle yükseklik',`${top} mm`],['Ekran üst kenarı, masadan',`${Math.round(b+MH)} mm`],['Monitör ağırlığı','15,6 kg']].map(a=>`<dt>${a[0]}</dt><dd>${a[1]}</dd>`).join('')}
+function light(){const l=on.lit;S.background=new T.Color(l?'#1b2636':'#a9c6de');hemi.intensity=l?.4:1.7;sun.intensity=l?.55:2.6;rim.intensity=l?.4:.7;mat('win').emissiveIntensity=l?1.5:.25;mat('blu').emissiveIntensity=l?.7:.05;mat('beam').emissiveIntensity=l?.8:.08;$('head').style.color=l?'#fff':'';dirty=1}
+// kamera
+const V={'Önden':[0,.08,2050],'Çapraz':[-.55,.27,2100],'Yandan':[-1.5708,.1,1800],'Arkadan':[2.65,.3,2050],'Silüet yakın':[-.12,.12,1330]};
+let c={a:-.34,e:.17,d:1850},go=null,tgt=new T.Vector3(0,270,0),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+$('views').innerHTML=Object.keys(V).map((k,i)=>`<button id="v${i}">${k}</button>`).join('');
+Object.keys(V).forEach((k,i)=>$('v'+i).onclick=()=>{const v=V[k];go={a:v[0],e:v[1],d:v[2],y:i===4?110:270};$('head').hidden=i===4});
+const pts=new Map();let pin=0;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);go=null;pin=0;dn=[e.clientX,e.clientY]};
+let dn=[0,0];const ray=new T.Raycaster();
+function tap(e){const b=cv.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam);let o=ray.intersectObjects([facade,body,...(on.mon?[monitor]:[])],true)[0]?.object;while(o&&o.userData.d===undefined)o=o.parent;if(o)toggle([o.userData.d],opT[o.userData.d]?0:1)}
+function toggle(l,v){l.forEach(i=>opT[i]=v);on.cek=opT.every(v=>v);$('cek').setAttribute('aria-pressed',on.cek);$('cek').textContent=on.cek?'Çekmeceleri kapat':'Çekmeceleri aç';dirty=1}
+cv.onpointermove=e=>{const p=pts.get(e.pointerId);if(!p)return;if(pts.size===1){c.a-=(e.clientX-p[0])*.006;c.e=Math.max(-.02,Math.min(1.45,c.e+(e.clientY-p[1])*.005))}pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){const [a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pin)zoom(pin/d);pin=d}dirty=1};
+cv.onpointerup=e=>{if(pts.size===1&&Math.hypot(e.clientX-dn[0],e.clientY-dn[1])<6)tap(e);pts.delete(e.pointerId);pin=0};
+cv.onpointercancel=e=>{pts.delete(e.pointerId);pin=0};
+const zoom=k=>{c.d=Math.max(500,Math.min(3600,c.d*k));dirty=1};
+cv.addEventListener('wheel',e=>{e.preventDefault();go=null;zoom(Math.exp(e.deltaY*.001))},{passive:false});
+for(const b in on)$(b).onclick=()=>{if(b==='cek')return toggle([0,1,2,3],on.cek?0:1);on[b]=!on[b];$(b).setAttribute('aria-pressed',on[b]);if(b==='lit')light();place()};
+$('mh').oninput=()=>{place();info()};
+let tm;for(const i of ['wd','sk','dk'])$(i).oninput=()=>{W=+$('wd').value;H=+$('sk').value*311/299;info();cancelAnimationFrame(tm);tm=requestAnimationFrame(build)};
+function size(){const w=cv.parentNode.clientWidth,h=cv.parentNode.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();dirty=1}
+const ro=new ResizeObserver(size);ro.observe(cv.parentNode);
+function tick(){requestAnimationFrame(tick);if(op.some((v,i)=>v!==opT[i])){op.forEach((v,i)=>op[i]=still||Math.abs(opT[i]-v)<.004?opT[i]:v+(opT[i]-v)*.13);place()}
+ if(go){const k=still?1:.14;let r=0;c.a=Math.atan2(Math.sin(c.a),Math.cos(c.a));for(const n of ['a','e','d']){r=Math.max(r,Math.abs(go[n]-c[n])/(n==='d'?800:1));c[n]+=(go[n]-c[n])*k}tgt.y+=(go.y-tgt.y)*k;if(r<.001)go=null;dirty=1}
+ if(!dirty)return;dirty=0;const f=Math.max(1,1.35/cam.aspect),d=c.d*f;cam.position.set(tgt.x+Math.sin(c.a)*Math.cos(c.e)*d,Math.max(12,tgt.y+Math.sin(c.e)*d),Math.cos(c.a)*Math.cos(c.e)*d);cam.lookAt(tgt);R.render(S,cam)}
+size();light();build();info();tick();document.fonts?.load('800 40px "Big Shoulders Display"').then(build);
+}
+</script></body></html>
